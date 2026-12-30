@@ -7,18 +7,38 @@ import heroPhoto from './assets/hero.png'
 import { TerminalCard } from './terminal-card'
 import { usePrefersReducedMotion } from './use-prefers-reduced-motion'
 
-const ROLE_TEXT = 'Penetration Tester'
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
 const BRUSH_RADIUS = 70
 const TRAIL_MS = 800
 
-const NAV_ITEMS = [
-  { id: 'beranda', label: 'Beranda' },
-  { id: 'tentang', label: 'Tentang' },
-  { id: 'pendidikan', label: 'Pendidikan' },
-] as const
+const NAV_IDS = ['beranda', 'tentang', 'pendidikan', 'galeri', 'kontak'] as const
+type SectionId = (typeof NAV_IDS)[number]
+type Lang = 'id' | 'en'
 
-type SectionId = (typeof NAV_ITEMS)[number]['id']
+const COPY = {
+  id: {
+    nav: { beranda: 'Beranda', tentang: 'Tentang', pendidikan: 'Pendidikan', galeri: 'Galeri', kontak: 'Kontak' },
+    greeting: 'HALO, SAYA',
+    role: 'Penetration Tester',
+    desc: 'Bukan hal-hal itu sendiri yang mengganggu manusia, melainkan pandangan mereka tentang hal-hal tersebut.',
+    ctaWork: 'Lihat karya',
+    ctaContact: 'Kontak saya',
+    themeToDark: 'Ganti ke mode gelap',
+    themeToLight: 'Ganti ke mode terang',
+    langLabel: 'Bahasa',
+  },
+  en: {
+    nav: { beranda: 'Home', tentang: 'About', pendidikan: 'Education', galeri: 'Gallery', kontak: "Contact" },
+    greeting: "HI, I'M",
+    role: 'Penetration Tester',
+    desc: "It's not the things themselves that disturb people, but their views about those things.",
+    ctaWork: 'See my work',
+    ctaContact: 'Contact me',
+    themeToDark: 'Switch to dark mode',
+    themeToLight: 'Switch to light mode',
+    langLabel: 'Language',
+  },
+} as const
 
 function subscribeTheme(onStoreChange: () => void) {
   const observer = new MutationObserver(onStoreChange)
@@ -34,12 +54,35 @@ function getServerThemeSnapshot(): 'dark' | 'light' {
   return 'dark'
 }
 
+function subscribeLang(onStoreChange: () => void) {
+  window.addEventListener('langchange', onStoreChange)
+  window.addEventListener('storage', onStoreChange)
+  return () => {
+    window.removeEventListener('langchange', onStoreChange)
+    window.removeEventListener('storage', onStoreChange)
+  }
+}
+
+function getLangSnapshot(): Lang {
+  const v = localStorage.getItem('lang')
+  return v === 'en' ? 'en' : 'id'
+}
+
+function getServerLangSnapshot(): Lang {
+  return 'id'
+}
+
 type CircleTransition = {
   x: number
   y: number
   size: number
   color: string
 }
+
+const LANG_OPTIONS: { value: Lang; label: string }[] = [
+  { value: 'id', label: 'Indonesia' },
+  { value: 'en', label: 'English' },
+]
 
 function GitHub() {
   return (
@@ -79,16 +122,29 @@ function Moon() {
     </svg>
   )
 }
+function Globe() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="18" height="18" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+    </svg>
+  )
+}
 
 export function Hero() {
   const reduce = usePrefersReducedMotion()
-  const [typed, setTyped] = useState(ROLE_TEXT)
+  const lang = useSyncExternalStore(subscribeLang, getLangSnapshot, getServerLangSnapshot)
+  const t = COPY[lang]
+  const roleText = t.role
+  const [typed, setTyped] = useState('')
   const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerThemeSnapshot)
   const [circle, setCircle] = useState<CircleTransition | null>(null)
+  const [langOpen, setLangOpen] = useState(false)
   const [activeSection, setActiveSection] = useState<SectionId>('beranda')
   const imgRef = useRef<HTMLImageElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const linksWrapRef = useRef<HTMLDivElement>(null)
+  const langRef = useRef<HTMLDivElement>(null)
   const indicatorRef = useRef<HTMLSpanElement>(null)
   const linkRefs = useRef<Record<string, HTMLAnchorElement | null>>({
     beranda: null,
@@ -97,7 +153,7 @@ export function Hero() {
   })
 
   useEffect(() => {
-    const targets = NAV_ITEMS.map((item) => document.getElementById(item.id)).filter(
+    const targets = NAV_IDS.map((id) => document.getElementById(id)).filter(
       (el): el is HTMLElement => el !== null,
     )
     if (targets.length === 0) return
@@ -109,8 +165,8 @@ export function Hero() {
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio)
         const top = visible[0]
         if (!top) return
-        const match = NAV_ITEMS.find((item) => item.id === top.target.id)
-        if (match) setActiveSection(match.id)
+        const match = NAV_IDS.find((id) => id === top.target.id)
+        if (match) setActiveSection(match)
       },
       { rootMargin: '-20% 0px -55% 0px', threshold: [0, 0.1, 0.25, 0.5, 1] },
     )
@@ -146,8 +202,8 @@ export function Hero() {
     if (reduce) return
     let cancelled = false
     let timer: ReturnType<typeof setTimeout>
-    let len = ROLE_TEXT.length
-    let mode: 'type' | 'delete' | 'hold' = 'hold'
+    let len = 0
+    let mode: 'type' | 'delete' | 'hold' = 'type'
 
     const tick = () => {
       if (cancelled) return
@@ -158,7 +214,7 @@ export function Hero() {
       }
       if (mode === 'delete') {
         len -= 1
-        setTyped(ROLE_TEXT.slice(0, Math.max(0, len)))
+        setTyped(roleText.slice(0, Math.max(0, len)))
         if (len <= 0) {
           mode = 'type'
           timer = setTimeout(tick, 350)
@@ -168,8 +224,8 @@ export function Hero() {
         return
       }
       len += 1
-      setTyped(ROLE_TEXT.slice(0, len))
-      if (len >= ROLE_TEXT.length) {
+      setTyped(roleText.slice(0, len))
+      if (len >= roleText.length) {
         mode = 'hold'
         timer = setTimeout(tick, 2400)
       } else {
@@ -177,12 +233,12 @@ export function Hero() {
       }
     }
 
-    timer = setTimeout(tick, 2200)
+    timer = setTimeout(tick, 400)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [reduce])
+  }, [reduce, roleText])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -364,21 +420,44 @@ export function Hero() {
     }
   }, [])
 
+  useEffect(() => {
+    document.documentElement.setAttribute('lang', lang)
+  }, [lang])
+
+  useEffect(() => {
+    if (!langOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (!langRef.current?.contains(e.target as Node)) setLangOpen(false)
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [langOpen])
+
   const toggleTheme = (e: React.MouseEvent<HTMLButtonElement>) => {
     const next = theme === 'dark' ? 'light' : 'dark'
     document.documentElement.dataset.theme = next
     localStorage.setItem('theme', next)
 
-    if (reduce) {
-      setCircle(null)
-      return
-    }
+    if (reduce) return
     const rect = e.currentTarget.getBoundingClientRect()
     const x = rect.left + rect.width / 2
     const y = rect.top + rect.height / 2
     const size =
       Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) * 2 + 40
     setCircle({ x, y, size, color: next === 'light' ? '#f6f7f2' : '#000000' })
+  }
+
+  const setLang = (next: Lang) => {
+    localStorage.setItem('lang', next)
+    window.dispatchEvent(new Event('langchange'))
+    setLangOpen(false)
   }
 
   const fade = (delay: number): Pick<MotionProps, 'initial' | 'animate' | 'transition'> =>
@@ -420,20 +499,20 @@ export function Hero() {
         <motion.div className="hero-nav-pill" {...fade(0)}>
           <div className="hero-nav-links" ref={linksWrapRef}>
             <span ref={indicatorRef} className="nav-indicator" aria-hidden="true" />
-            {NAV_ITEMS.map((item) => {
-              const isActive = activeSection === item.id
+            {NAV_IDS.map((id) => {
+              const isActive = activeSection === id
               return (
                 <a
-                  key={item.id}
+                  key={id}
                   ref={(el) => {
-                    linkRefs.current[item.id] = el
+                    linkRefs.current[id] = el
                   }}
-                  href={`#${item.id}`}
+                  href={`#${id}`}
                   className={`nav-link${isActive ? ' is-active' : ''}`}
                   aria-current={isActive ? 'location' : undefined}
-                  onClick={() => setActiveSection(item.id)}
+                  onClick={() => setActiveSection(id)}
                 >
-                  {item.label}
+                  {t.nav[id]}
                 </a>
               )
             })}
@@ -445,24 +524,56 @@ export function Hero() {
             className="theme-toggle"
             type="button"
             onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
-            title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
+            aria-label={theme === 'dark' ? t.themeToLight : t.themeToDark}
+            title={theme === 'dark' ? t.themeToLight : t.themeToDark}
           >
-            <span className="icon-sun"><Sun /></span>
-            <span className="icon-moon"><Moon /></span>
+            <span className="theme-toggle-icon">
+              <span className="icon-sun"><Sun /></span>
+              <span className="icon-moon"><Moon /></span>
+            </span>
           </button>
+
+          <div className="lang-picker" ref={langRef}>
+            <button
+              className="lang-trigger"
+              type="button"
+              onClick={() => setLangOpen((v) => !v)}
+              aria-expanded={langOpen}
+              aria-haspopup="listbox"
+              aria-label={t.langLabel}
+            >
+              <span className="lang-icon"><Globe /></span>
+              <span className="lang-trigger-label">{t.langLabel}</span>
+              <span className={`lang-chevron${langOpen ? ' is-open' : ''}`} aria-hidden="true" />
+            </button>
+            {langOpen && (
+              <ul className="lang-menu" role="listbox" aria-label={t.langLabel}>
+                {LANG_OPTIONS.map((option) => (
+                  <li key={option.value} role="option" aria-selected={lang === option.value}>
+                    <button
+                      type="button"
+                      className={`lang-option${lang === option.value ? ' is-selected' : ''}`}
+                      onClick={() => setLang(option.value)}
+                    >
+                      {option.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </motion.div>
       </nav>
 
       <div className="hero-container">
         <div className="hero-body">
           <motion.div className="hero-left" {...fade(0.15)}>
-            <p className="eyebrow">HALO, SAYA</p>
+            <p className="eyebrow">{t.greeting}</p>
             <h1 className="hero-name">Ryan Eka Faizal</h1>
-            <div className="role-wrap" aria-live="polite" aria-label={ROLE_TEXT}>
+            <div className="role-wrap" aria-live="polite" aria-label={roleText}>
               <p className="role" aria-hidden="true">
                 <span className="role-prompt">~/ </span>
-                {typed}
+                {reduce ? roleText : typed}
                 <motion.span
                   className="role-cursor"
                   animate={reduce ? { opacity: 1 } : { opacity: [1, 0, 1] }}
@@ -470,12 +581,10 @@ export function Hero() {
                 />
               </p>
             </div>
-            <p className="hero-desc">
-              Saya membangun perangkat lunak yang rapi, aman, dan berguna.
-            </p>
+            <p className="hero-desc">{t.desc}</p>
             <div className="hero-cta">
-              <a className="btn solid" href="#karya">Lihat karya</a>
-              <a className="btn" href="#">Unduh CV</a>
+              <a className="btn solid" href="#">{t.ctaContact}</a>
+              <a className="btn" href="#karya">{t.ctaWork}</a>
             </div>
             <div className="socials">
               <a className="soc" href="#" aria-label="GitHub"><GitHub /></a>

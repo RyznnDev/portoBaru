@@ -30,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('theme');document.documentElement.dataset.theme=t==='light'?'light':'dark'}catch(e){document.documentElement.dataset.theme='dark'}",
+              "try{var t=localStorage.getItem('theme'),l=localStorage.getItem('lang');document.documentElement.dataset.theme=t==='light'?'light':'dark';document.documentElement.lang=l==='en'?'en':'id'}catch(e){document.documentElement.dataset.theme='dark';document.documentElement.lang='id'}",
           }}
         />
         {children}

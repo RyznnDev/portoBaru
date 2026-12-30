@@ -10,14 +10,14 @@ export type Stat = {
 }
 
 export const STATS: Stat[] = [
-  { value: null, label: 'Proyek', suffix: '+' },
-  { value: null, label: 'Tahun belajar coding' },
-  { value: null, label: 'Sertifikat' },
-  { value: null, label: 'CTF diikuti' },
+  { value: 5, label: 'Proyek', suffix: '+' },
+  { value: 2, label: 'Tahun belajar coding' },
+  { value: 3, label: 'Sertifikat' },
+  { value: 4, label: 'CTF diikuti' },
 ]
 
 const COUNT_DURATION = 1200
-const STAGGER = 100
+const STAGGER = 120
 
 function StatCard({
   value,
@@ -38,10 +38,7 @@ function StatCard({
   const [count, setCount] = useState(0)
 
   useEffect(() => {
-    if (reduce) {
-      setCount(value)
-      return
-    }
+    if (reduce) return
 
     const el = revealRef.current
     if (!el) return
