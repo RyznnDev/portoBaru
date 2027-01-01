@@ -2,6 +2,9 @@
 
 import { useEffect, useRef } from 'react'
 import type { IconType } from 'react-icons'
+import { useGSAP } from '@gsap/react'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import {
   SiBurpsuite,
   SiWireshark,
@@ -49,6 +52,7 @@ const COPY = {
 
 export function LogoSlider() {
   const lang = useLang()
+  const sectionRef = useRef<HTMLElement>(null)
   const marqueeRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
 
@@ -92,8 +96,35 @@ export function LogoSlider() {
     }
   }, [])
 
+  useGSAP(
+    () => {
+      gsap.registerPlugin(ScrollTrigger)
+      const section = sectionRef.current
+      const marquee = marqueeRef.current
+      if (!section || !marquee) return
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+      const tl = gsap.fromTo(
+        marquee,
+        { autoAlpha: 0, y: 24 },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.7,
+          ease: 'power2.out',
+          scrollTrigger: { trigger: section, start: 'top 88%', toggleActions: 'play none none reverse' },
+        },
+      )
+      return () => {
+        tl.scrollTrigger?.kill()
+        tl.kill()
+      }
+    },
+    { scope: sectionRef },
+  )
+
   return (
-    <section className="ls-section" aria-label={COPY[lang]}>
+    <section ref={sectionRef} className="ls-section" aria-label={COPY[lang]}>
       <div className="ls-container">
         <div className="ls-marquee" ref={marqueeRef}>
           <div className="ls-track" ref={trackRef}>

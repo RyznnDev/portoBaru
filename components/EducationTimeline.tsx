@@ -11,18 +11,34 @@ import photoUty from '@/app/assets/about.jpeg'
 import photoSmk from '@/app/assets/foto1.jpeg'
 import photoMtsn from '@/app/assets/foto2.jpeg'
 
+export type EducationItem = {
+  id?: number
+  school: string
+  major: string
+  major_en?: string | null
+  description?: string | null
+  description_en?: string | null
+  period: string
+  period_en?: string | null
+  side: 'left' | 'right'
+  icon: string
+  photo?: string | null
+  photo_alt?: string | null
+  photo_alt_en?: string | null
+}
+
 type Level = {
   school: string
   major: Localized
   desc: Localized
   period: Localized
   side: 'left' | 'right'
-  icon: 'kuliah' | 'smk' | 'mtsn'
-  photo: StaticImageData
+  icon: 'kuliah' | 'smk' | 'mtsn' | string
+  photo: StaticImageData | string
   photoAlt: Localized
 }
 
-const LEVELS: Level[] = [
+const DEFAULT_LEVELS: Level[] = [
   {
     school: 'Universitas Teknologi Yogyakarta (UTY)',
     major: {
@@ -106,7 +122,21 @@ function LevelIconMtsn() {
   )
 }
 
-export function EducationTimeline() {
+function toLevel(e: EducationItem, index: number): Level {
+  const fallback = DEFAULT_LEVELS[index % DEFAULT_LEVELS.length]
+  return {
+    school: e.school,
+    major: { id: e.major, en: e.major_en || e.major },
+    desc: { id: e.description || '', en: e.description_en || e.description || '' },
+    period: { id: e.period, en: e.period_en || e.period },
+    side: e.side === 'right' ? 'right' : 'left',
+    icon: e.icon || fallback.icon,
+    photo: e.photo || fallback.photo,
+    photoAlt: { id: e.photo_alt || `Dokumentasi ${e.school}`, en: e.photo_alt_en || `${e.school} documentation` },
+  }
+}
+
+export function EducationTimeline({ educations }: { educations?: EducationItem[] }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const lineRef = useRef<SVGLineElement>(null)
@@ -119,6 +149,7 @@ export function EducationTimeline() {
   const [selected, setSelected] = useState<Level | null>(null)
   const lang = useLang()
   const t = COPY[lang]
+  const levels: Level[] = educations && educations.length ? educations.map(toLevel) : DEFAULT_LEVELS
 
   useEffect(() => {
     if (!selected) return
@@ -207,7 +238,7 @@ export function EducationTimeline() {
         }),
       )
 
-      LEVELS.forEach((level, index) => {
+      levels.forEach((level, index) => {
         const row = rowRefs.current[index]
         const badge = badgeRefs.current[index]
         const card = cardRefs.current[index]
@@ -255,7 +286,7 @@ export function EducationTimeline() {
         <circle ref={dotRef} className="edu-rail-dot" r="7" filter="url(#edu-dot-glow)" />
       </svg>
 
-      {LEVELS.map((level, index) => (
+      {levels.map((level, index) => (
         <div
           key={level.school}
           ref={(el) => {

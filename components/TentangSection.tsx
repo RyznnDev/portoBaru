@@ -13,6 +13,7 @@ import { SiBurpsuite, SiCplusplus, SiGnubash, SiJavascript, SiKalilinux, SiMetas
 import { TbDatabaseSearch, TbRadar2, TbWorldSearch } from 'react-icons/tb'
 import frontPhoto from '@/app/assets/foto1.jpeg'
 import backPhoto from '@/app/assets/foto2.jpeg'
+import type { ApiProfile, ApiTechStack, ApiTool } from '@/lib/api'
 
 type CardCustom = { direction: number; slide: boolean }
 
@@ -97,7 +98,8 @@ const COPY = {
   },
 } as const
 
-export function TentangSection() {
+type Props = { profile?: ApiProfile | null; tools?: ApiTool[]; techStacks?: ApiTechStack[] }
+export function TentangSection({ profile }: Props) {
   const lang = useLang()
   const reduce = usePrefersReducedMotion()
   const scrollDirection = useScrollDirection()
@@ -139,7 +141,7 @@ export function TentangSection() {
 
 
   const sectionRef = useRef<HTMLElement>(null)
-  const descRef = useRef<HTMLParagraphElement>(null)
+  const descRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const tabsWrapRef = useRef<HTMLDivElement | null>(null)
   const [indicator, setIndicator] = useState({ left: 0, width: 0 })
@@ -313,24 +315,36 @@ export function TentangSection() {
                 <h2 className="about-title">{t.title}</h2>
               </motion.div>
             </motion.div>
-            <p className="about-desc" ref={descRef}>
-              <span className="sr-only">{t.desc}</span>
-              <span aria-hidden="true">
-                {t.desc.split(/(\s+)/).map((part, index) =>
-                  /^\s+$/.test(part) ? (
-                    part
-                  ) : (
-                    <span className="about-desc-word" key={`${lang}-${index}`}>
-                      {Array.from(part).map((char, charIndex) => (
-                        <span className="about-desc-char" key={charIndex}>
-                          {char}
-                        </span>
+            <div className="about-desc-wrap" ref={descRef}>
+              {(() => {
+                const text = (lang === 'en' ? profile?.about_text_en : profile?.about_text) || t.desc
+                const paragraphs = text.replace(/\r\n/g, '\n').split(/\n+/).map((p) => p.trim()).filter(Boolean)
+                return (
+                  <>
+                    <span className="sr-only">{text}</span>
+                    <div aria-hidden="true">
+                      {paragraphs.map((para, pIdx) => (
+                        <p className="about-desc" key={`${lang}-p-${pIdx}`}>
+                          {para.split(/(\s+)/).map((part, index) =>
+                            /^\s+$/.test(part) ? (
+                              part
+                            ) : (
+                              <span className="about-desc-word" key={`${lang}-${pIdx}-${index}`}>
+                                {Array.from(part).map((char, charIndex) => (
+                                  <span className="about-desc-char" key={charIndex}>
+                                    {char}
+                                  </span>
+                                ))}
+                              </span>
+                            ),
+                          )}
+                        </p>
                       ))}
-                    </span>
-                  ),
-                )}
-              </span>
-            </p>
+                    </div>
+                  </>
+                )
+              })()}
+            </div>
 
             <div id="tools" className="about-tools-block">
               <div ref={tabsWrapRef} className="about-tabs" role="tablist" aria-label={t.tabsAria}>

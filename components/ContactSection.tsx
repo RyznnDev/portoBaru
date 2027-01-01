@@ -8,13 +8,15 @@ import type { IconType } from 'react-icons'
 import { useLang } from '@/app/use-lang'
 import { usePrefersReducedMotion } from '@/app/use-prefers-reduced-motion'
 import { VIEWPORT, slideVariants, staggerVariants, useDirectionalVariants, useScrollDirection, zoomVariants } from './motion-variants'
+import type { ApiContactInfo, ApiSocialLink } from '@/lib/api'
 import './ContactSection.css'
 
-const EMAIL = 'ryanekafaisal@gmail.com'
-const PHONE = '[ISI NOMOR]'
-const ADDRESS = '[ISI KOTA], Indonesia'
+const DEFAULT_EMAIL = 'ryanekafaisal@gmail.com'
+const DEFAULT_PHONE = '[ISI NOMOR]'
+const DEFAULT_ADDRESS = '[ISI KOTA], Indonesia'
 
-const SOCIALS: { id: 'github' | 'instagram' | 'tiktok'; Icon: IconType; href: string }[] = [
+const SOCIAL_ICONS: Record<string, IconType> = { github: SiGithub, instagram: SiInstagram, tiktok: SiTiktok }
+const DEFAULT_SOCIALS = [
   { id: 'github', Icon: SiGithub, href: '#' },
   { id: 'instagram', Icon: SiInstagram, href: '#' },
   { id: 'tiktok', Icon: SiTiktok, href: '#' },
@@ -106,11 +108,26 @@ function isEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 }
 
-export function ContactSection() {
+type Props = { contactInfo?: ApiContactInfo | null; socialLinks?: ApiSocialLink[] }
+export function ContactSection({ contactInfo, socialLinks = [] }: Props) {
   const lang = useLang()
   const reduce = usePrefersReducedMotion()
   const direction = useScrollDirection()
   const t = COPY[lang]
+  const EMAIL = contactInfo?.email || DEFAULT_EMAIL
+  const PHONE = contactInfo?.whatsapp || DEFAULT_PHONE
+  const ADDRESS = contactInfo?.note ? '' : DEFAULT_ADDRESS
+  const socials = (socialLinks.length ? socialLinks : []).map((s) => {
+    const key = (s.icon || s.platform || '').toLowerCase()
+    const Icon = key.includes('github') ? SiGithub : key.includes('instagram') ? SiInstagram : key.includes('tiktok') ? SiTiktok : SiGithub
+    const label = key.includes('github') ? t.socials.github : key.includes('instagram') ? t.socials.instagram : key.includes('tiktok') ? t.socials.tiktok : s.platform
+    return { id: String(s.id), Icon, href: s.url || '#', label }
+  })
+  const socialItems = socials.length ? socials : DEFAULT_SOCIALS.map(s => ({
+    ...s,
+    id: s.id,
+    label: s.id === 'github' ? t.socials.github : s.id === 'instagram' ? t.socials.instagram : t.socials.tiktok,
+  }))
 
   const headerVariants = useDirectionalVariants(HEADER_VARIANTS, direction, reduce)
   const rightVariants = useDirectionalVariants(RIGHT_VARIANTS, direction, reduce)
@@ -157,21 +174,19 @@ export function ContactSection() {
 
     setStatus('sending')
     try {
-      const key = process.env.NEXT_PUBLIC_WEB3FORMS_KEY
-      const res = await fetch('https://api.web3forms.com/submit', {
+      const base = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '')
+      const res = await fetch(`${base}/api/contact`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
-          access_key: key ?? '',
-          subject: form.subject.trim(),
-          from_name: form.name.trim(),
+          name: form.name.trim(),
           email: form.email.trim(),
+          subject: form.subject.trim(),
           message: form.message.trim(),
-          to: EMAIL,
         }),
       })
-      const data = (await res.json().catch(() => null)) as { success?: boolean } | null
-      if (!res.ok || !data?.success) throw new Error('submit failed')
+      const data = (await res.json().catch(() => null)) as { message?: string } | null
+      if (!res.ok) throw new Error(data?.message || 'submit failed')
       setStatus('success')
       setForm(INITIAL_FORM)
       setErrors({})
@@ -322,14 +337,14 @@ export function ContactSection() {
                   <span className="c-info-icon"><LuPhone aria-hidden="true" /></span>
                   <div className="c-info-body">
                     <span className="c-info-label">{t.phoneLabel}</span>
-                    <span className="c-info-value">{PHONE}</span>
+                    <span className="c-info-value">{contactInfo?.whatsapp || DEFAULT_PHONE}</span>
                   </div>
                 </li>
                 <li className="c-info-item">
                   <span className="c-info-icon"><LuMapPin aria-hidden="true" /></span>
                   <div className="c-info-body">
                     <span className="c-info-label">{t.addressLabel}</span>
-                    <span className="c-info-value">{ADDRESS}</span>
+                    <span className="c-info-value">{DEFAULT_ADDRESS}</span>
                   </div>
                 </li>
               </ul>
@@ -338,11 +353,11 @@ export function ContactSection() {
             <motion.div className="c-social-card" variants={cardVariants}>
               <h3 className="c-card-title">{t.socialTitle}</h3>
               <ul className="c-social-list">
-                {SOCIALS.map(({ id, Icon, href }) => (
+                {socialItems.map(({ id, Icon, href, label }) => (
                   <li key={id}>
-                    <a className="c-social-link" href={href} aria-label={t.socials[id]} target="_blank" rel="noopener noreferrer">
+                    <a className="c-social-link" href={href} aria-label={label} target="_blank" rel="noopener noreferrer">
                       <span className="c-social-icon"><Icon aria-hidden="true" /></span>
-                      <span className="c-social-name">{t.socials[id]}</span>
+                      <span className="c-social-name">{label}</span>
                     </a>
                   </li>
                 ))}

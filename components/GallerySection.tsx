@@ -33,6 +33,7 @@ import jakartaHariIni from '@/app/assets/favorit/musik/Jakarta hari ini.jpg'
 import nina from '@/app/assets/favorit/musik/Nina.jpg'
 import rumahKerumah from '@/app/assets/favorit/musik/Rumah Kerumah.jpeg'
 import theCure from '@/app/assets/favorit/musik/The cure.jpg'
+import type { ApiCertificate, ApiFavorite, ApiProject } from '@/lib/api'
 import '../app/gallery.css'
 
 const HEADER_VARIANTS = zoomVariants(0.8, 0.6)
@@ -131,7 +132,7 @@ const FOLDERS: FolderDef[] = [
 const FOLDER_MAP = Object.fromEntries(FOLDERS.map((f) => [f.id, f])) as Record<FolderId, FolderDef>
 
 // Item mapping: folder id -> its items
-const FOLDER_ITEMS: Record<FolderId, GalleryItem[]> = {
+const DEFAULT_FOLDER_ITEMS: Record<FolderId, GalleryItem[]> = {
   certificate: GALLERY_DATA.certificate,
   project: GALLERY_DATA.project,
   favorit: GALLERY_DATA.favorit,
@@ -170,7 +171,8 @@ function FolderIcon({ folder, previews }: { folder: FolderDef; previews: Gallery
 }
 
 // Main component
-export function GallerySection() {
+type Props = { projects?: ApiProject[]; certificates?: ApiCertificate[]; favorites?: ApiFavorite[] }
+export function GallerySection({ projects = [], certificates = [], favorites = [] }: Props) {
   const lang = useLang()
   const reduce = usePrefersReducedMotion()
   const direction = useScrollDirection()
@@ -178,6 +180,14 @@ export function GallerySection() {
   const gridVariants = useDirectionalVariants(GRID_VARIANTS, direction, reduce)
   const folderVariants = useDirectionalVariants(FOLDER_VARIANTS, direction, reduce)
   const t = COPY[lang]
+  const apiFolderItems: Record<FolderId, GalleryItem[]> = {
+    certificate: certificates.length ? certificates.map((c) => ({ id: String(c.id), title: { id: c.title, en: c.title_en || c.title }, src: (c.thumbnail || c.image || '/images/next.svg') as string })) : DEFAULT_FOLDER_ITEMS.certificate,
+    project: projects.length ? projects.map((p) => ({ id: String(p.id), title: { id: p.title, en: p.title_en || p.title }, src: (p.thumbnail || p.image || '/images/next.svg') as string })) : DEFAULT_FOLDER_ITEMS.project,
+    favorit: [],
+    film: favorites.filter(f => f.category === 'film').length ? favorites.filter(f => f.category === 'film').map((f) => ({ id: String(f.id), title: { id: f.title, en: f.title_en || f.title }, src: (f.thumbnail || f.image || '/images/next.svg') as string })) : DEFAULT_FOLDER_ITEMS.film,
+    musik: favorites.filter(f => f.category === 'musik').length ? favorites.filter(f => f.category === 'musik').map((f) => ({ id: String(f.id), title: { id: f.title, en: f.title_en || f.title }, src: (f.thumbnail || f.image || '/images/next.svg') as string })) : DEFAULT_FOLDER_ITEMS.musik,
+    hobi: favorites.filter(f => f.category === 'hobi').length ? favorites.filter(f => f.category === 'hobi').map((f) => ({ id: String(f.id), title: { id: f.title, en: f.title_en || f.title }, src: (f.thumbnail || f.image || '/images/next.svg') as string })) : DEFAULT_FOLDER_ITEMS.hobi,
+  }
   const [path, setPath] = useState<FolderId[]>([])
   const [selected, setSelected] = useState<GalleryItem | null>(null)
   const [panelKey, setPanelKey] = useState(0)
@@ -201,7 +211,7 @@ export function GallerySection() {
   }
 
   const visibleFolders = FOLDERS.filter((f) => (current ? f.parent === current : !f.parent))
-  const items = current && current !== 'favorit' ? FOLDER_ITEMS[current] ?? [] : []
+  const items = current && current !== 'favorit' ? apiFolderItems[current] ?? [] : []
   const showFolders = visibleFolders.length > 0
   const kind = current && current !== 'favorit' ? t.kind[current] : ''
   const mediaVariant = current === 'film' ? 'poster' : current === 'musik' ? 'square' : ''
@@ -290,8 +300,8 @@ export function GallerySection() {
                   <FolderIcon
                     folder={folder}
                     previews={
-                      folder.id === 'film' || folder.id === 'musik'
-                        ? FOLDER_ITEMS[folder.id].slice(0, 3).map((item) => item.src)
+                      folder.id === 'film' || folder.id === 'musik' || folder.id === 'project' || folder.id === 'certificate' || folder.id === 'hobi'
+                        ? apiFolderItems[folder.id].slice(0, 3).map((item) => item.src)
                         : []
                     }
                   />

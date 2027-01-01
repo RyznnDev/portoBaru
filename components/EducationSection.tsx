@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'motion/react'
-import { EducationTimeline } from './EducationTimeline'
+import { EducationTimeline, type EducationItem } from './EducationTimeline'
 import { useLang } from '@/app/use-lang'
 import { usePrefersReducedMotion } from '@/app/use-prefers-reduced-motion'
 import { VIEWPORT, useDirectionalVariants, useScrollDirection, zoomVariants } from './motion-variants'
@@ -22,7 +22,7 @@ const COPY = {
   },
 } as const
 
-export function EducationSection() {
+export function EducationSection({ educations }: { educations?: EducationItem[] }) {
   const lang = useLang()
   const reduce = usePrefersReducedMotion()
   const direction = useScrollDirection()
@@ -46,7 +46,7 @@ export function EducationSection() {
           </motion.div>
         </motion.header>
 
-        <EducationTimeline />
+        <EducationTimeline educations={educations} />
       </div>
     </section>
   )

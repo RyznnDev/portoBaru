@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useMemo, type RefObject } from 'react'
 import type { TargetAndTransition, Variants } from 'motion/react'
 
 export const VIEWPORT = { once: false, amount: 0.2 } as const
@@ -39,20 +39,32 @@ export function staggerVariants(staggerChildren = 0.15): Variants {
 
 export type ScrollDirection = 'up' | 'down'
 
+const sharedDirection = { current: 'down' as ScrollDirection }
+let sharedLastY = 0
+let sharedSubscribers = 0
+
+function onSharedScroll() {
+  const y = window.scrollY
+  if (y === sharedLastY) return
+  sharedDirection.current = y > sharedLastY ? 'down' : 'up'
+  sharedLastY = y
+}
+
 export function useScrollDirection(): RefObject<ScrollDirection> {
-  const direction = useRef<ScrollDirection>('down')
   useEffect(() => {
-    let last = window.scrollY
-    const onScroll = () => {
-      const y = window.scrollY
-      if (y === last) return
-      direction.current = y > last ? 'down' : 'up'
-      last = y
+    if (sharedSubscribers === 0) {
+      sharedLastY = window.scrollY
+      window.addEventListener('scroll', onSharedScroll, { passive: true })
     }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    sharedSubscribers += 1
+    return () => {
+      sharedSubscribers -= 1
+      if (sharedSubscribers === 0) {
+        window.removeEventListener('scroll', onSharedScroll)
+      }
+    }
   }, [])
-  return direction
+  return sharedDirection
 }
 
 const NO_MOTION: TargetAndTransition = {

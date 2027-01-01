@@ -243,13 +243,20 @@
   color: #111114;
 }
 
+.about-desc-wrap {
+  max-width: 560px;
+}
+
 .about-desc {
   margin: 0;
-  max-width: 560px;
   color: var(--about-desc-lit);
   font-size: 15px;
   line-height: 1.85;
   transition: color var(--t-theme);
+}
+
+.about-desc + .about-desc {
+  margin-top: 14px;
 }
 
 .about-desc-word {

@@ -5,17 +5,20 @@ import { EducationSection } from '@/components/EducationSection'
 import { GallerySection } from '@/components/GallerySection'
 import { ContactSection } from '@/components/ContactSection'
 import { Footer } from '@/components/Footer'
+import { getPortfolioContent } from '@/lib/api'
 
-export default function Home() {
+export default async function Home() {
+  const content = await getPortfolioContent()
+
   return (
     <>
-      <Hero />
-      <TentangSection />
+      <Hero profile={content.profile} socialLinks={content.socialLinks} contactInfo={content.contactInfo} />
+      <TentangSection profile={content.profile} tools={content.tools} techStacks={content.techStacks} />
       <LogoSlider />
-      <EducationSection />
-      <GallerySection />
-      <ContactSection />
-      <Footer />
+      <EducationSection educations={content.educations} />
+      <GallerySection projects={content.projects} certificates={content.certificates} favorites={content.favorites} />
+      <ContactSection contactInfo={content.contactInfo} socialLinks={content.socialLinks} />
+      <Footer profile={content.profile} contactInfo={content.contactInfo} socialLinks={content.socialLinks} />
     </>
   )
 }

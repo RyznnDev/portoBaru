@@ -12,6 +12,7 @@ import { TiltCard } from '@/components/TiltCard'
 import { DotWave } from '@/components/DotWave'
 import { usePrefersReducedMotion } from './use-prefers-reduced-motion'
 import { useLang, setStoredLang, type Lang } from './use-lang'
+import type { ApiContactInfo, ApiProfile, ApiSocialLink } from '@/lib/api'
 
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
 const BRUSH_RADIUS = 70
@@ -124,11 +125,12 @@ function Globe() {
   )
 }
 
-export function Hero() {
+type HeroProps = { profile?: ApiProfile | null; socialLinks?: ApiSocialLink[]; contactInfo?: ApiContactInfo | null }
+export function Hero({ profile, socialLinks = [] }: HeroProps) {
   const reduce = usePrefersReducedMotion()
   const lang = useLang()
   const t = COPY[lang]
-  const roleText = t.role
+  const roleText = (lang === 'en' ? (profile?.headline_role_en || t.role) : (profile?.headline_role || t.role))
   const [typed, setTyped] = useState('')
   const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerThemeSnapshot)
   const [circle, setCircle] = useState<CircleTransition | null>(null)
@@ -638,8 +640,8 @@ export function Hero() {
       <div className="hero-container">
         <div className="hero-body" ref={bodyRef}>
           <div className="hero-left">
-            <p className="eyebrow">{t.greeting}</p>
-            <h1 className="hero-name">Ryan Eka Faizal</h1>
+            <p className="eyebrow">{lang === 'en' ? (profile?.availability_text_en || t.greeting) : (profile?.availability_text || t.greeting)}</p>
+            <h1 className="hero-name">{profile?.brand_name || 'Ryan Eka Faizal'}</h1>
             <div className="role-wrap" aria-live="polite" aria-label={roleText}>
               <p className="role" aria-hidden="true">
                 <span className="role-prompt">~/ </span>
@@ -651,15 +653,21 @@ export function Hero() {
                 />
               </p>
             </div>
-            <p className="hero-desc">{t.desc}</p>
+            <p className="hero-desc">{lang === 'en' ? (profile?.hero_description_en || t.desc) : (profile?.hero_description || t.desc)}</p>
             <div className="hero-cta">
               <a className="btn solid" href="#kontak">{t.ctaContact}</a>
               <a className="btn" href="#galeri">{t.ctaWork}</a>
             </div>
             <div className="socials">
-              <a className="soc" href="#" aria-label="GitHub"><GitHub /></a>
-              <a className="soc" href="#" aria-label="Instagram"><Instagram /></a>
-              <a className="soc" href="#" aria-label="TikTok"><TikTok /></a>
+              {(socialLinks.length ? socialLinks : [
+                { id: 1, platform: 'GitHub', url: '#', icon: 'github' },
+                { id: 2, platform: 'Instagram', url: '#', icon: 'instagram' },
+                { id: 3, platform: 'TikTok', url: '#', icon: 'tiktok' },
+              ]).map((s) => {
+                const key = (s.icon || s.platform || '').toLowerCase()
+                const Icon = key.includes('github') ? GitHub : key.includes('instagram') ? Instagram : key.includes('tiktok') ? TikTok : GitHub
+                return <a key={s.id} className="soc" href={s.url || '#'} aria-label={s.platform} target="_blank" rel="noopener noreferrer"><Icon /></a>
+              })}
             </div>
           </div>
 
@@ -670,7 +678,7 @@ export function Hero() {
                   ref={imgRef}
                   className="photo"
                   src={heroPhoto}
-                  alt={t.photoAlt}
+                  alt={lang === 'en' ? (profile?.brand_name ? `Photo of ${profile.brand_name}` : t.photoAlt) : (profile?.brand_name ? `Foto ${profile.brand_name}` : t.photoAlt)}
                   sizes="(max-width: 1023px) 92vw, 640px"
                   priority
                 />

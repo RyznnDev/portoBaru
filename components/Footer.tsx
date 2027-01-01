@@ -7,11 +7,11 @@ import type { IconType } from 'react-icons'
 import { useLang } from '@/app/use-lang'
 import { usePrefersReducedMotion } from '@/app/use-prefers-reduced-motion'
 import { VIEWPORT, staggerVariants, useDirectionalVariants, useScrollDirection, zoomVariants, slideVariants } from './motion-variants'
+import type { ApiContactInfo, ApiProfile, ApiSocialLink } from '@/lib/api'
 import './Footer.css'
 
-const EMAIL = 'ryanekafaisal@gmail.com'
-
-const SOCIALS: { id: 'github' | 'instagram' | 'tiktok'; label: string; href: string; Icon: IconType }[] = [
+const DEFAULT_EMAIL = 'ryanekafaisal@gmail.com'
+const DEFAULT_SOCIALS: { id: string; label: string; href: string; Icon: IconType }[] = [
   { id: 'github', label: 'GitHub', href: '#', Icon: SiGithub },
   { id: 'instagram', label: 'Instagram', href: '#', Icon: SiInstagram },
   { id: 'tiktok', label: 'TikTok', href: '#', Icon: SiTiktok },
@@ -72,12 +72,23 @@ const CARD_VARIANTS = zoomVariants(0.94, 0.6)
 const GRID_VARIANTS = staggerVariants(0.1)
 const ITEM_VARIANTS = slideVariants(0, 0.45)
 
-export function Footer() {
+type Props = { profile?: ApiProfile | null; contactInfo?: ApiContactInfo | null; socialLinks?: ApiSocialLink[] }
+export function Footer({ profile, contactInfo, socialLinks = [] }: Props) {
   const lang = useLang()
   const reduce = usePrefersReducedMotion()
   const direction = useScrollDirection()
   const t = COPY[lang]
   const year = 2026
+  const email = contactInfo?.email || DEFAULT_EMAIL
+  const brand = profile?.brand_name || 'Ryan Eka Faizal'
+  const role = (lang === 'en' ? profile?.headline_role_en : profile?.headline_role) || t.profileRole
+  const bio = (lang === 'en' ? profile?.about_text_en : profile?.about_text) || t.profileBio
+  const socials = (socialLinks.length ? socialLinks : []).map((s) => {
+    const key = (s.icon || s.platform || '').toLowerCase()
+    const Icon = key.includes('github') ? SiGithub : key.includes('instagram') ? SiInstagram : key.includes('tiktok') ? SiTiktok : SiGithub
+    return { id: String(s.id), label: s.platform, href: s.url || '#', Icon }
+  })
+  const socialItems = socials.length ? socials : DEFAULT_SOCIALS
 
   const cardVariants = useDirectionalVariants(CARD_VARIANTS, direction, reduce)
   const gridVariants = useDirectionalVariants(GRID_VARIANTS, direction, reduce)
@@ -118,9 +129,9 @@ export function Footer() {
           variants={gridVariants}
         >
           <motion.div className="f-col" variants={itemVariants}>
-            <p className="f-brand">Ryan Eka Faizal</p>
-            <p className="f-role">{t.profileRole}</p>
-            <p className="f-bio">{t.profileBio}</p>
+            <p className="f-brand">{brand}</p>
+            <p className="f-role">{role}</p>
+            <p className="f-bio">{bio}</p>
           </motion.div>
 
           <motion.div className="f-col" variants={itemVariants}>
@@ -151,7 +162,7 @@ export function Footer() {
             <h3 className="f-col-title">{t.contactTitle}</h3>
             <ul className="f-list">
               <li>
-                <a className="f-link f-link-email" href={`mailto:${EMAIL}`}>{EMAIL}</a>
+                <a className="f-link f-link-email" href={`mailto:${email}`}>{email}</a>
               </li>
               <li>
                 <span className="f-text">{t.location}</span>
@@ -164,7 +175,7 @@ export function Footer() {
           <div className="f-divider" aria-hidden="true" />
           <div className="f-bottom-inner">
             <div className="f-socials">
-              {SOCIALS.map(({ id, label, href, Icon }) => (
+              {socialItems.map(({ id, label, href, Icon }) => (
                 <a
                   key={id}
                   className="f-social"
@@ -179,7 +190,7 @@ export function Footer() {
             </div>
             <p className="f-copy">
               <span aria-hidden="true">&copy; </span>
-              {year} Ryan Eka Faizal. {t.copyright}.
+              {year} {brand}. {t.copyright}.
             </p>
             <button type="button" className="f-top" onClick={scrollTop}>
               <span>{t.backToTop}</span>
