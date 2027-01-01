@@ -2,17 +2,28 @@
 
 import { motion } from 'motion/react'
 import { usePrefersReducedMotion } from './use-prefers-reduced-motion'
+import { useLang, type Localized } from './use-lang'
 
-type TermLine = { cmd: string; out: string }
+type TermLine = { cmd: Localized; out: Localized }
 
 const LINES: TermLine[] = [
-  { cmd: 'cat pendidikan.txt', out: 'S1 Informatika' },
-  { cmd: 'ls ~/tools', out: 'nmap · burp · sqlmap' },
-  { cmd: './status.sh', out: 'open_to_work: true' },
+  {
+    cmd: { id: 'cat pendidikan.txt', en: 'cat education.txt' },
+    out: { id: 'S1 Informatika', en: 'B.Sc. Informatics' },
+  },
+  {
+    cmd: { id: 'ls ~/tools', en: 'ls ~/tools' },
+    out: { id: 'nmap · burp · sqlmap', en: 'nmap · burp · sqlmap' },
+  },
+  {
+    cmd: { id: './status.sh', en: './status.sh' },
+    out: { id: 'open_to_work: true', en: 'open_to_work: true' },
+  },
 ]
 
 export function TerminalCard() {
   const reduce = usePrefersReducedMotion()
+  const lang = useLang()
 
   return (
     <div className="terminal-card" aria-label="~/profile">
@@ -27,12 +38,12 @@ export function TerminalCard() {
       </div>
       <div className="terminal-body">
         {LINES.map((line) => (
-          <div className="terminal-block" key={line.cmd}>
+          <div className="terminal-block" key={line.cmd.id}>
             <p className="terminal-line terminal-cmd">
               <span className="terminal-prompt">$ </span>
-              {line.cmd}
+              {line.cmd[lang]}
             </p>
-            <p className="terminal-line terminal-out">{line.out}</p>
+            <p className="terminal-line terminal-out">{line.out[lang]}</p>
           </div>
         ))}
         <p className="terminal-line terminal-cmd" aria-hidden="true">

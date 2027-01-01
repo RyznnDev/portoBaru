@@ -3,9 +3,15 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Image from 'next/image'
 import { motion, type MotionProps } from 'motion/react'
+import { useGSAP } from '@gsap/react'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import heroPhoto from './assets/hero.png'
 import { TerminalCard } from './terminal-card'
+import { TiltCard } from '@/components/TiltCard'
+import { DotWave } from '@/components/DotWave'
 import { usePrefersReducedMotion } from './use-prefers-reduced-motion'
+import { useLang, setStoredLang, type Lang } from './use-lang'
 
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
 const BRUSH_RADIUS = 70
@@ -13,11 +19,10 @@ const TRAIL_MS = 800
 
 const NAV_IDS = ['beranda', 'tentang', 'pendidikan', 'galeri', 'kontak'] as const
 type SectionId = (typeof NAV_IDS)[number]
-type Lang = 'id' | 'en'
 
 const COPY = {
   id: {
-    nav: { beranda: 'Beranda', tentang: 'Tentang', pendidikan: 'Pendidikan', galeri: 'Galeri', kontak: 'Kontak' },
+    nav: { beranda: 'Beranda', tentang: 'About', pendidikan: 'Education', galeri: 'Koleksi', kontak: 'Contact' },
     greeting: 'HALO, SAYA',
     role: 'Penetration Tester',
     desc: 'Bukan hal-hal itu sendiri yang mengganggu manusia, melainkan pandangan mereka tentang hal-hal tersebut.',
@@ -26,9 +31,12 @@ const COPY = {
     themeToDark: 'Ganti ke mode gelap',
     themeToLight: 'Ganti ke mode terang',
     langLabel: 'Bahasa',
+    navAria: 'Navigasi utama',
+    photoAlt: 'Foto Ryan Eka Faizal',
+    metaDescription: 'Mahasiswa Informatika dengan fokus Penetration Tester.',
   },
   en: {
-    nav: { beranda: 'Home', tentang: 'About', pendidikan: 'Education', galeri: 'Gallery', kontak: "Contact" },
+    nav: { beranda: 'Home', tentang: 'About', pendidikan: 'Education', galeri: 'Koleksi', kontak: 'Contact' },
     greeting: "HI, I'M",
     role: 'Penetration Tester',
     desc: "It's not the things themselves that disturb people, but their views about those things.",
@@ -37,6 +45,9 @@ const COPY = {
     themeToDark: 'Switch to dark mode',
     themeToLight: 'Switch to light mode',
     langLabel: 'Language',
+    navAria: 'Main navigation',
+    photoAlt: 'Photo of Ryan Eka Faizal',
+    metaDescription: 'Informatics student focused on Penetration Testing.',
   },
 } as const
 
@@ -52,24 +63,6 @@ function getThemeSnapshot(): 'dark' | 'light' {
 
 function getServerThemeSnapshot(): 'dark' | 'light' {
   return 'dark'
-}
-
-function subscribeLang(onStoreChange: () => void) {
-  window.addEventListener('langchange', onStoreChange)
-  window.addEventListener('storage', onStoreChange)
-  return () => {
-    window.removeEventListener('langchange', onStoreChange)
-    window.removeEventListener('storage', onStoreChange)
-  }
-}
-
-function getLangSnapshot(): Lang {
-  const v = localStorage.getItem('lang')
-  return v === 'en' ? 'en' : 'id'
-}
-
-function getServerLangSnapshot(): Lang {
-  return 'id'
 }
 
 type CircleTransition = {
@@ -133,7 +126,7 @@ function Globe() {
 
 export function Hero() {
   const reduce = usePrefersReducedMotion()
-  const lang = useSyncExternalStore(subscribeLang, getLangSnapshot, getServerLangSnapshot)
+  const lang = useLang()
   const t = COPY[lang]
   const roleText = t.role
   const [typed, setTyped] = useState('')
@@ -141,62 +134,58 @@ export function Hero() {
   const [circle, setCircle] = useState<CircleTransition | null>(null)
   const [langOpen, setLangOpen] = useState(false)
   const [activeSection, setActiveSection] = useState<SectionId>('beranda')
+  const rootRef = useRef<HTMLElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const linksWrapRef = useRef<HTMLDivElement>(null)
   const langRef = useRef<HTMLDivElement>(null)
-  const indicatorRef = useRef<HTMLSpanElement>(null)
   const linkRefs = useRef<Record<string, HTMLAnchorElement | null>>({
     beranda: null,
     tentang: null,
     pendidikan: null,
+    galeri: null,
+    kontak: null,
   })
+  const navLockRef = useRef(false)
+  const navUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    const targets = NAV_IDS.map((id) => document.getElementById(id)).filter(
-      (el): el is HTMLElement => el !== null,
-    )
-    if (targets.length === 0) return
+    let raf = 0
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)
-        const top = visible[0]
-        if (!top) return
-        const match = NAV_IDS.find((id) => id === top.target.id)
-        if (match) setActiveSection(match)
-      },
-      { rootMargin: '-20% 0px -55% 0px', threshold: [0, 0.1, 0.25, 0.5, 1] },
-    )
-
-    targets.forEach((target) => observer.observe(target))
-    return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    const updateIndicator = () => {
-      const link = linkRefs.current[activeSection]
-      const indicator = indicatorRef.current
-      if (!link || !indicator) return
-      indicator.style.width = `${link.offsetWidth}px`
-      indicator.style.height = `${link.offsetHeight}px`
-      indicator.style.transform = `translate3d(${link.offsetLeft}px, ${link.offsetTop}px, 0)`
-      indicator.style.opacity = '1'
+    const update = () => {
+      raf = 0
+      if (navLockRef.current) return
+      const line = window.innerHeight * 0.35
+      let current: SectionId = NAV_IDS[0]
+      let best = -Infinity
+      for (const id of NAV_IDS) {
+        const el = document.getElementById(id)
+        if (!el) continue
+        const top = el.getBoundingClientRect().top
+        if (top <= line && top > best) {
+          best = top
+          current = id
+        }
+      }
+      if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 50) {
+        current = NAV_IDS[NAV_IDS.length - 1]
+      }
+      setActiveSection(current)
     }
 
-    const raf = requestAnimationFrame(updateIndicator)
-    const wrap = linksWrapRef.current
-    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateIndicator) : null
-    if (wrap && resizeObserver) resizeObserver.observe(wrap)
-    document.fonts?.ready.then(updateIndicator).catch(() => {})
+    const onScroll = () => {
+      if (raf === 0) raf = requestAnimationFrame(update)
+    }
 
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
     return () => {
-      cancelAnimationFrame(raf)
-      resizeObserver?.disconnect()
+      if (raf !== 0) cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
     }
-  }, [activeSection])
+  }, [])
 
   useEffect(() => {
     if (reduce) return
@@ -422,7 +411,9 @@ export function Hero() {
 
   useEffect(() => {
     document.documentElement.setAttribute('lang', lang)
-  }, [lang])
+    const meta = document.querySelector('meta[name="description"]')
+    meta?.setAttribute('content', t.metaDescription)
+  }, [lang, t.metaDescription])
 
   useEffect(() => {
     if (!langOpen) return
@@ -455,10 +446,86 @@ export function Hero() {
   }
 
   const setLang = (next: Lang) => {
-    localStorage.setItem('lang', next)
-    window.dispatchEvent(new Event('langchange'))
+    setStoredLang(next)
     setLangOpen(false)
   }
+
+  useEffect(() => {
+    return () => {
+      if (navUnlockTimerRef.current !== null) clearTimeout(navUnlockTimerRef.current)
+    }
+  }, [])
+
+  const handleNavClick = (event: React.MouseEvent<HTMLAnchorElement>, id: SectionId) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+    const target = document.getElementById(id === 'pendidikan' ? 'pendidikan-header' : id)
+    if (!target) return
+    event.preventDefault()
+    setActiveSection(id)
+    if (window.location.hash !== `#${id}`) {
+      window.history.replaceState(window.history.state, '', `#${id}`)
+    }
+    navLockRef.current = true
+    if (navUnlockTimerRef.current !== null) clearTimeout(navUnlockTimerRef.current)
+    const unlock = () => {
+      navLockRef.current = false
+      if (navUnlockTimerRef.current !== null) clearTimeout(navUnlockTimerRef.current)
+      navUnlockTimerRef.current = null
+      window.removeEventListener('scrollend', unlock)
+    }
+    window.addEventListener('scrollend', unlock, { once: true })
+    navUnlockTimerRef.current = setTimeout(unlock, reduce ? 0 : 1800)
+    if (id === 'tentang') {
+      const block = target.querySelector('.about-layout') ?? target
+      const rect = block.getBoundingClientRect()
+      const top = window.scrollY + rect.top + rect.height / 2 - window.innerHeight / 2
+      window.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
+    } else {
+      target.scrollIntoView({
+        behavior: reduce ? 'auto' : 'smooth',
+        block: 'start',
+      })
+    }
+  }
+
+  useGSAP(
+    () => {
+      if (reduce) return
+      gsap.registerPlugin(ScrollTrigger)
+      const body = bodyRef.current
+      if (!body) return
+      const left = body.querySelector('.hero-left')
+      const photo = body.querySelector('.hero-photo-wrap')
+      const terminal = body.querySelector('.hero-terminal-wrap')
+      if (!left || !photo || !terminal) return
+
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: body,
+          start: 'top 90%',
+          once: true,
+        },
+      })
+      tl.fromTo(
+        left,
+        { x: -64, opacity: 0 },
+        { x: 0, opacity: 1, duration: 0.7, ease: 'power3.out' },
+      )
+        .fromTo(
+          photo,
+          { x: 64, opacity: 0 },
+          { x: 0, opacity: 1, duration: 0.75, ease: 'power3.out' },
+          '-=0.3',
+        )
+        .fromTo(
+          terminal,
+          { x: 48, opacity: 0 },
+          { x: 0, opacity: 1, duration: 0.65, ease: 'power3.out' },
+          '-=0.35',
+        )
+    },
+    { scope: rootRef, dependencies: [reduce] },
+  )
 
   const fade = (delay: number): Pick<MotionProps, 'initial' | 'animate' | 'transition'> =>
     reduce
@@ -474,7 +541,11 @@ export function Hero() {
         }
 
   return (
-    <section id="beranda" className="hero-root" data-theme={theme} suppressHydrationWarning>
+    <section id="beranda" className="hero-root" data-theme={theme} ref={rootRef} suppressHydrationWarning>
+      <div className="hero-bg" aria-hidden="true">
+        <DotWave />
+        <div className="hero-bg-overlay" />
+      </div>
       {circle && (
         <motion.div
           aria-hidden="true"
@@ -495,10 +566,9 @@ export function Hero() {
         />
       )}
 
-      <nav className="hero-nav" aria-label="Navigasi utama">
+      <nav className="hero-nav" aria-label={t.navAria}>
         <motion.div className="hero-nav-pill" {...fade(0)}>
-          <div className="hero-nav-links" ref={linksWrapRef}>
-            <span ref={indicatorRef} className="nav-indicator" aria-hidden="true" />
+          <div className="hero-nav-links">
             {NAV_IDS.map((id) => {
               const isActive = activeSection === id
               return (
@@ -510,7 +580,7 @@ export function Hero() {
                   href={`#${id}`}
                   className={`nav-link${isActive ? ' is-active' : ''}`}
                   aria-current={isActive ? 'location' : undefined}
-                  onClick={() => setActiveSection(id)}
+                  onClick={(event) => handleNavClick(event, id)}
                 >
                   {t.nav[id]}
                 </a>
@@ -566,8 +636,8 @@ export function Hero() {
       </nav>
 
       <div className="hero-container">
-        <div className="hero-body">
-          <motion.div className="hero-left" {...fade(0.15)}>
+        <div className="hero-body" ref={bodyRef}>
+          <div className="hero-left">
             <p className="eyebrow">{t.greeting}</p>
             <h1 className="hero-name">Ryan Eka Faizal</h1>
             <div className="role-wrap" aria-live="polite" aria-label={roleText}>
@@ -583,38 +653,35 @@ export function Hero() {
             </div>
             <p className="hero-desc">{t.desc}</p>
             <div className="hero-cta">
-              <a className="btn solid" href="#">{t.ctaContact}</a>
-              <a className="btn" href="#karya">{t.ctaWork}</a>
+              <a className="btn solid" href="#kontak">{t.ctaContact}</a>
+              <a className="btn" href="#galeri">{t.ctaWork}</a>
             </div>
             <div className="socials">
               <a className="soc" href="#" aria-label="GitHub"><GitHub /></a>
               <a className="soc" href="#" aria-label="Instagram"><Instagram /></a>
               <a className="soc" href="#" aria-label="TikTok"><TikTok /></a>
             </div>
-          </motion.div>
+          </div>
 
           <div className="hero-right">
-            <motion.div
-              className="hero-photo-wrap"
-              initial={reduce ? false : { opacity: 0, y: 40 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={reduce ? { duration: 0 } : { duration: 0.9, ease: EASE, delay: 0.3 }}
-            >
+            <div className="hero-photo-wrap">
               <div className="photo-frame">
                 <Image
                   ref={imgRef}
                   className="photo"
                   src={heroPhoto}
-                  alt="Foto Ryan Eka Faizal"
+                  alt={t.photoAlt}
                   sizes="(max-width: 1023px) 92vw, 640px"
                   priority
                 />
                 <canvas ref={canvasRef} className="photo-canvas" aria-hidden="true" />
               </div>
-              <motion.div className="hero-terminal-wrap" {...fade(0.45)}>
-                <TerminalCard />
-              </motion.div>
-            </motion.div>
+              <div className="hero-terminal-wrap">
+                <TiltCard className="w-full">
+                  <TerminalCard />
+                </TiltCard>
+              </div>
+            </div>
           </div>
         </div>
       </div>

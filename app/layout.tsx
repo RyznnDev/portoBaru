@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "./hero.css";
-import "./stats.css";
+import "./about.css";
+import "./gallery.css";
+import { CursorTrail } from "@/components/CursorTrail";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -21,18 +23,19 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="id"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-      suppressHydrationWarning
-    >
+      <html
+        lang="id"
+        data-scroll-behavior="smooth"
+        className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+        suppressHydrationWarning
+      >
       <body className="min-h-full flex flex-col">
         <script
           dangerouslySetInnerHTML={{
-            __html:
-              "try{var t=localStorage.getItem('theme'),l=localStorage.getItem('lang');document.documentElement.dataset.theme=t==='light'?'light':'dark';document.documentElement.lang=l==='en'?'en':'id'}catch(e){document.documentElement.dataset.theme='dark';document.documentElement.lang='id'}",
+            __html: `try{var t=localStorage.getItem('theme');document.documentElement.dataset.theme=t==='light'?'light':'dark'}catch(e){document.documentElement.dataset.theme='dark'}`,
           }}
         />
+        <CursorTrail />
         {children}
       </body>
     </html>
